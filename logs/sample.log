@@ -1,0 +1,8 @@
+2026-12-17T21:00:00Z INFO User login succeeded
+2026-12-17T21:00:01Z INFO User login succeeded
+2026-12-17T21:00:01Z INFO User login succeeded
+2026-12-17T21:00:02Z ERROR Database connection timeout
+2026-12-17T21:00:03Z ERROR Database connection timeout
+2026-12-17T21:00:04Z WARN Disk usage at 85%
+2026-12-17T21:00:05Z INFO User login succeeded
+this line has no timestamp
