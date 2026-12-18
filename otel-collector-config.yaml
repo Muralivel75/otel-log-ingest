@@ -1,0 +1,61 @@
+# OpenTelemetry Collector: tail log files -> parse -> drop duplicates -> export
+receivers:
+  filelog:
+    include: [ /var/log/app/*.log ]
+    start_at: beginning
+    operators:
+      # Expected line format:  2026-12-17T21:00:00Z INFO Something happened
+      - type: regex_parser
+        regex: '^(?P<time>\S+)\s+(?P<sev>[A-Z]+)\s+(?P<msg>.*)$'
+        timestamp:
+          parse_from: attributes.time
+          layout_type: gotime
+          layout: '2006-01-02T15:04:05Z07:00'
+        severity:
+          parse_from: attributes.sev
+        on_error: send          # keep lines that don't match the pattern
+      - type: move
+        if: 'attributes.msg != nil'
+        from: attributes.msg
+        to: body
+      - type: remove
+        if: 'attributes.time != nil'
+        field: attributes.time
+      - type: remove
+        if: 'attributes.sev != nil'
+        field: attributes.sev
+
+processors:
+  # Collapses identical logs (same body, severity, attributes, resource) seen
+  # within the interval into one record with a "dedup_count" attribute.
+  # Timestamps are not compared, so repeated messages at different times merge.
+  logdedup:
+    interval: 10s
+    log_count_attribute: dedup_count
+    timezone: UTC
+  resource:
+    attributes:
+      - key: service.name
+        value: ${env:SERVICE_NAME}
+        action: upsert
+  batch:
+    timeout: 5s
+
+exporters:
+  # Any OTLP-compatible backend (Oracle OCI APM, Grafana, Elastic, Datadog, ...)
+  otlphttp:
+    endpoint: ${env:OTLP_ENDPOINT}
+    headers:
+      Authorization: ${env:OTLP_AUTH_HEADER}
+  # Local copy of the de-duplicated output, handy for checking results
+  file:
+    path: /out/deduped-logs.json
+  debug:
+    verbosity: basic
+
+service:
+  pipelines:
+    logs:
+      receivers: [filelog]
+      processors: [logdedup, resource, batch]
+      exporters: [otlphttp, file, debug]
