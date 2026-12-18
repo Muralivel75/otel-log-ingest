@@ -1,0 +1,5 @@
+# Secrets: real endpoint and token
+.env
+
+# Collector output
+out/
